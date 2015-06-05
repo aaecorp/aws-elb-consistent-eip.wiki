@@ -1,13 +1,10 @@
-# aws-elb-consistent-eip
-Keep an elastic IP consistently attached to an ELB. Or perhaps "persistently" is a better word?
-
-## Requirements
+## Other requirements
   - AWS-CLI - http://aws.amazon.com/cli/
   - jq - http://stedolan.github.io/jq/
   - Pushover API token/user (optional) - https://pushover.net/
-  - AWS SQS queue
+  - AWS SQS queue (note both the name and the URL for your queue)
   - AWS EC2 autoscaling group
-  - AWS EC2 elastic IP
+  - AWS EC2 elastic IP (note the allocation ID for this EIP)
 
 ## SQS Queue Setup
   - Create an SQS queue and set the `Default Visibility Timeout` to 30 seconds. This script uses SQS "long polling" which means it will continue to poll for a response for 20 seconds. That leaves only a possible 10-second window when a message will arrive before it is detected.
@@ -29,9 +26,3 @@ Keep an elastic IP consistently attached to an ELB. Or perhaps "persistently" is
 
 ## Pushover Notifications
 If you don't want to implement Pushover notifications upon reattachment, remove or comment out all the `curl` commands. Or adapt them to your own notifications.
-
-## EIP Attachment Workflow
-1. Upon a scale-out event of your ASG (Auto-Scaling Group) new instances are added as necessary. The EIP remains unaffected and in-use.
-2. Upon a scale-in event of your ASG, when instances are terminated, the script will assist you by ensuring the EIP continues to be attached to a healthy, active EC2 instance. The `termination` ASG notification will create a message in the SQS queue.
-3. The SQS polling script, which checks for messages every `N` seconds/minutes, when it discovers the message waiting for pickup, triggers the secondary script.
-4. Finally, the fixed-ip script examines the ELB for healthy (remaining) instances and reattaches the EIP if necessary. After completion it both removes the SQS message and sends a Pushover notification via `curl`.
